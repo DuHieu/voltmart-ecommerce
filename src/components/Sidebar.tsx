@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   Home,
@@ -23,6 +23,7 @@ import {
   PanelLeft,
   Zap,
   Camera,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -92,7 +93,7 @@ const getCategoryDisplayName = (name: string) => {
 };
 
 export default function Sidebar() {
-  const [mounted, setMounted] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState("");
   const { user, signOut } = useAuth();
   const { isAdmin } = useAdmin();
   const pathname = usePathname();
@@ -109,13 +110,17 @@ export default function Sidebar() {
 
   const isCollapsed = state === "collapsed";
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return null;
-  }
+  const handleSidebarSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = sidebarSearch.trim();
+    const targetUrl = trimmed
+      ? `/?q=${encodeURIComponent(trimmed)}#catalog-section`
+      : "/";
+    router.push(targetUrl);
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
 
   // Mapping of categories from DB to display with icons and hrefs
   const categoryItems = [
@@ -188,14 +193,27 @@ export default function Sidebar() {
               transition={{ duration: 0.3 }}
               className="pb-2"
             >
-              <div className="relative">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform" />
+              <form onSubmit={handleSidebarSearchSubmit} className="relative">
+                <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform" />
                 <Input
                   type="text"
                   placeholder="Search products..."
-                  className="bg-muted/50 border-border/50 focus:bg-background w-full pl-9 text-sm transition-all duration-200"
+                  value={sidebarSearch}
+                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  className="bg-muted/50 border-border/50 focus:bg-background w-full pl-9 pr-8 text-sm transition-all duration-200"
+                  aria-label="Search products"
                 />
-              </div>
+                {sidebarSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarSearch("")}
+                    className="text-muted-foreground hover:text-foreground absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 transition-colors cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </form>
             </Motion>
           )}
         </AnimatePresence>
@@ -457,21 +475,21 @@ export default function Sidebar() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="focus:bg-muted/70 cursor-pointer"
-                onClick={() => router.replace("/profile")}
+                onClick={() => router.push("/profile")}
               >
                 <User className="mr-2 h-4 w-4" />
                 <span>Profile</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="focus:bg-muted/70 cursor-pointer"
-                onClick={() => router.replace("/cart")}
+                onClick={() => router.push("/cart")}
               >
                 <ShoppingCart className="mr-2 h-4 w-4" />
                 <span>Cart</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="focus:bg-muted/70 cursor-pointer"
-                onClick={() => router.replace("/dashboard")}
+                onClick={() => router.push("/dashboard")}
               >
                 <LayoutDashboard className="mr-2 h-4 w-4" />
                 <span>Dashboard</span>
@@ -479,7 +497,7 @@ export default function Sidebar() {
               {isAdmin && (
                 <DropdownMenuItem
                   className="focus:bg-muted/70 cursor-pointer"
-                  onClick={() => router.replace("/admin")}
+                  onClick={() => router.push("/admin")}
                 >
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Admin Panel</span>

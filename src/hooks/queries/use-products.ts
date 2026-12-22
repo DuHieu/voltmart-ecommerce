@@ -1,5 +1,6 @@
 import { productService } from '@/services/product/productService'
 import { ProductType } from '@/types'
+import { getCategoryBySlug } from '@/utils/categoryUtils'
 import { UNABLE_TO_REACH_DATABASE } from '@/utils/errorHandling'
 import { useQuery, UseQueryOptions } from '@tanstack/react-query'
 import { useState, useMemo } from 'react'
@@ -8,7 +9,18 @@ import { useState, useMemo } from 'react'
 export interface FilterOptions {
   sortBy: 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc' | 'default';
   stockFilter: 'all' | 'in-stock' | 'out-of-stock';
-  categoryFilter: 'all' | 'electronics' | 'clothing' | 'accessories';
+  categoryFilter:
+    | 'all'
+    | 'audio'
+    | 'computing'
+    | 'wearables'
+    | 'gaming'
+    | 'networking'
+    | 'power'
+    | 'cameras'
+    | 'electronics'
+    | 'clothing'
+    | 'accessories';
 }
 
 // Query Keys - Following TanStack Query key factory pattern
@@ -25,14 +37,9 @@ export const productKeys = {
     [...productKeys.lists(), { filters, searchTerm }] as const,
 };
 
-// Helper function to map category names to category_id
+// Helper function to map category names/slugs to category_id
 const getCategoryId = (categoryName: string): number | null => {
-  const categoryMap: { [key: string]: number } = {
-    electronics: 3,
-    clothing: 1,
-    accessories: 2,
-  };
-  return categoryMap[categoryName] || null;
+  return getCategoryBySlug(categoryName)?.id ?? null;
 };
 
 // Helper function to sort products
@@ -92,7 +99,9 @@ const handleProductError = (error: unknown): Error => {
 };
 
 // Get all products with improved caching and error handling
-export function useProducts(options?: UseQueryOptions<ProductType[]>) {
+export function useProducts(
+  options?: Omit<UseQueryOptions<ProductType[]>, 'queryKey' | 'queryFn'>
+) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<FilterOptions>({
     sortBy: 'default',
@@ -210,7 +219,7 @@ export function useProduct(
 // Get products by category with enhanced error handling
 export function useProductsByCategory(
   categoryId: number,
-  options?: UseQueryOptions<ProductType[]>
+  options?: Omit<UseQueryOptions<ProductType[]>, 'queryKey' | 'queryFn'>
 ) {
   return useQuery({
     queryKey: productKeys.category(categoryId),

@@ -1,4 +1,5 @@
 "use client";
+
 import { ShoppingCart, Moon, Sun, LogIn } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -8,25 +9,18 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-
 import { VoltMartLogo } from "@/components/VoltMartLogo";
 
 export function Navbar() {
-  const { totalItems } = useCart();
+  const { totalItems, openCart } = useCart();
   const [mounted, setMounted] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const { user } = useAuth();
   const router = useRouter();
 
-  // Handle mounting state
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Prevent hydration mismatch by not rendering theme-dependent content until mounted
-  if (!mounted) {
-    return null; // Return null on first render to avoid hydration mismatch
-  }
 
   return (
     <nav className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/60 z-40 w-full border-b backdrop-blur sticky top-0">
@@ -43,12 +37,19 @@ export function Navbar() {
             variant="ghost"
             size="icon"
             className="h-9 w-9 cursor-pointer"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
+            aria-label="Toggle theme"
           >
-            {theme === "dark" ? (
-              <Sun className="h-[1.2rem] w-[1.2rem]" />
+            {mounted ? (
+              resolvedTheme === "dark" ? (
+                <Sun className="h-[1.2rem] w-[1.2rem]" />
+              ) : (
+                <Moon className="h-[1.2rem] w-[1.2rem]" />
+              )
             ) : (
-              <Moon className="h-[1.2rem] w-[1.2rem]" />
+              <div className="h-[1.2rem] w-[1.2rem]" />
             )}
             <span className="sr-only">Toggle theme</span>
           </Button>
@@ -60,6 +61,7 @@ export function Navbar() {
               className="relative h-9 w-9 rounded-full cursor-pointer p-0 overflow-hidden ring-1 ring-border/80 hover:ring-primary transition-all"
               onClick={() => router.push("/profile")}
               title={user.email || "My Account"}
+              aria-label="Account"
             >
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-500 via-orange-500 to-indigo-600 text-white font-bold text-xs uppercase shadow-inner">
                 {user.email?.charAt(0) || "U"}
@@ -71,27 +73,31 @@ export function Navbar() {
               variant="ghost"
               size="icon"
               className="h-9 w-9 cursor-pointer"
-              onClick={() => router.push("/signup")}
+              onClick={() => router.push("/signin")}
+              title="Sign in"
+              aria-label="Sign in"
             >
               <LogIn className="h-[1.2rem] w-[1.2rem]" />
               <span className="sr-only">Sign in</span>
             </Button>
           )}
-          <Link href="/cart">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative h-9 w-9 cursor-pointer"
-            >
-              <ShoppingCart className="h-[1.2rem] w-[1.2rem]" />
-              {totalItems > 0 && (
-                <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-medium">
-                  {totalItems}
-                </span>
-              )}
-              <span className="sr-only">Shopping cart</span>
-            </Button>
-          </Link>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative h-9 w-9 cursor-pointer"
+            onClick={openCart}
+            title="Open cart"
+            aria-label="Shopping cart"
+          >
+            <ShoppingCart className="h-[1.2rem] w-[1.2rem]" />
+            {mounted && totalItems > 0 && (
+              <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold">
+                {totalItems > 99 ? "99+" : totalItems}
+              </span>
+            )}
+            <span className="sr-only">Shopping cart</span>
+          </Button>
         </div>
       </div>
     </nav>

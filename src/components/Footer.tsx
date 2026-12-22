@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Cpu, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import { VoltMartLogo } from '@/components/VoltMartLogo';
+import { CATEGORIES_LIST } from '@/utils/categoryUtils';
 
 export function Footer() {
   return (
@@ -14,7 +15,7 @@ export function Footer() {
             </div>
             <div>
               <p className="font-semibold text-sm">Global Express Delivery</p>
-              <p className="text-xs text-muted-foreground">Free shipping on orders over </p>
+              <p className="text-xs text-muted-foreground">Free shipping on orders over $150</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -70,11 +71,13 @@ export function Footer() {
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground mb-3">Categories</h4>
             <ul className="space-y-2 text-xs text-muted-foreground">
-              <li><Link href="/category/audio" className="hover:text-primary transition-colors">Audio & Sound</Link></li>
-              <li><Link href="/category/computing" className="hover:text-primary transition-colors">Computing & Workspace</Link></li>
-              <li><Link href="/category/wearables" className="hover:text-primary transition-colors">Smart Gear & Wearables</Link></li>
-              <li><Link href="/category/gaming" className="hover:text-primary transition-colors">Gaming & Controllers</Link></li>
-              <li><Link href="/category/networking" className="hover:text-primary transition-colors">Networking & Smart Home</Link></li>
+              {CATEGORIES_LIST.map((cat) => (
+                <li key={cat.id}>
+                  <Link href={`/category/${cat.slug}`} className="hover:text-primary transition-colors">
+                    {cat.name}
+                  </Link>
+                </li>
+              ))}
               <li><Link href="/" className="hover:text-primary transition-colors">All Products</Link></li>
             </ul>
           </div>

@@ -1,4 +1,5 @@
 ﻿'use client';
+
 import {
   createContext,
   useContext,
@@ -27,6 +28,10 @@ interface CartContextType {
   totalItems: number;
   subtotal: number;
   isLoading: boolean;
+  isCartOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
+  setCartOpen: (open: boolean) => void;
 }
 
 const GUEST_CART_KEY = 'voltmart_guest_cart';
@@ -39,8 +44,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [activeCartId, setActiveCartId] = useState<number | null>(null);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const { user } = useAuth();
   const prevUserRef = useRef<string | null>(null);
+
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
+  const setCartOpen = useCallback((open: boolean) => setIsCartOpen(open), []);
 
   // Recalculate totals whenever cartItems change
   useEffect(() => {
@@ -95,7 +105,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           }));
 
           // Merge any guest cart items if user just logged in
-          let mergedItems = [...formattedItems];
+          const mergedItems = [...formattedItems];
           const storedGuest = localStorage.getItem(GUEST_CART_KEY);
           if (storedGuest) {
             try {
@@ -161,6 +171,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const showAddedToast = useCallback((quantityToAdd: number) => {
+    toast.success(
+      quantityToAdd > 1
+        ? `Added ${quantityToAdd} items to cart`
+        : 'Added to cart',
+      {
+        action: {
+          label: 'View Cart',
+          onClick: () => setIsCartOpen(true),
+        },
+      }
+    );
+  }, []);
+
   const addToCart = async (product: ProductType, quantityToAdd: number = 1) => {
     if (quantityToAdd <= 0) return;
 
@@ -170,7 +194,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const existingItem = cartItems.find((i) => i.product_id === product.product_id);
+    const existingItem = cartItems.find(
+      (i) => i.product_id === product.product_id
+    );
     const currentQty = existingItem ? existingItem.quantity : 0;
 
     if (currentQty + quantityToAdd > product.stock) {
@@ -178,34 +204,33 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Guest mode
-    if (!user) {
-      let updated: CartItem[];
-      if (existingItem) {
-        updated = cartItems.map((item) =>
+    // Build optimistic state immediately
+    const previousItems = cartItems;
+    const optimisticItems = existingItem
+      ? cartItems.map((item) =>
           item.product_id === product.product_id
             ? { ...item, quantity: item.quantity + quantityToAdd }
             : item
-        );
-      } else {
-        updated = [...cartItems, { ...product, quantity: quantityToAdd }];
-      }
-      setCartItems(updated);
-      saveGuestCart(updated);
-      toast.success(
-        quantityToAdd > 1
-          ? `Added ${quantityToAdd} items to cart`
-          : 'Added to cart'
-      );
+        )
+      : [...cartItems, { ...product, quantity: quantityToAdd }];
+
+    setCartItems(optimisticItems);
+
+    // Guest mode
+    if (!user) {
+      saveGuestCart(optimisticItems);
+      showAddedToast(quantityToAdd);
       return;
     }
 
-    // Authenticated mode: Sync with Supabase
+    // Authenticated mode: sync with Supabase in background
+    showAddedToast(quantityToAdd);
     try {
       let cartId = activeCartId;
       if (!cartId) {
         const newCart = await cartService.createCart();
         if (!newCart) {
+          setCartItems(previousItems);
           toast.error('Failed to initialize cart');
           return;
         }
@@ -220,66 +245,59 @@ export function CartProvider({ children }: { children: ReactNode }) {
         quantityToAdd
       );
 
-      if (result) {
-        if (existingItem) {
-          setCartItems((prev) =>
-            prev.map((item) =>
-              item.product_id === product.product_id
-                ? {
-                    ...item,
-                    quantity: item.quantity + quantityToAdd,
-                    cart_item_id: result.id,
-                  }
-                : item
-            )
-          );
-        } else {
-          setCartItems((prev) => [
-            ...prev,
-            { ...product, quantity: quantityToAdd, cart_item_id: result.id },
-          ]);
-        }
-        toast.success(
-          quantityToAdd > 1
-            ? `Added ${quantityToAdd} items to cart`
-            : 'Added to cart'
-        );
+      if (!result) {
+        setCartItems(previousItems);
+        toast.error('Failed to add item to cart');
+        return;
       }
+
+      setCartItems((prev) =>
+        prev.map((item) =>
+          item.product_id === product.product_id
+            ? { ...item, cart_item_id: result.id }
+            : item
+        )
+      );
     } catch (error) {
       console.error('Error adding to user cart:', error);
+      setCartItems(previousItems);
       toast.error('Failed to add item to cart');
     }
   };
 
   const removeFromCart = async (productId: string) => {
+    const previousItems = cartItems;
+    const itemToRemove = cartItems.find((i) => i.product_id === productId);
+    const updated = cartItems.filter((item) => item.product_id !== productId);
+
+    // Optimistic update
+    setCartItems(updated);
+
     // Guest mode
     if (!user) {
-      const updated = cartItems.filter((item) => item.product_id !== productId);
-      setCartItems(updated);
       saveGuestCart(updated);
       toast.success('Item removed from cart');
       return;
     }
 
     // Authenticated mode
-    const itemToRemove = cartItems.find((i) => i.product_id === productId);
-    if (itemToRemove?.cart_item_id) {
-      try {
-        const ok = await cartService.removeCartItem(itemToRemove.cart_item_id);
-        if (ok) {
-          setCartItems((prev) =>
-            prev.filter((item) => item.product_id !== productId)
-          );
-          toast.success('Item removed from cart');
-        }
-      } catch (error) {
-        console.error('Error removing item:', error);
+    if (!itemToRemove?.cart_item_id) {
+      toast.success('Item removed from cart');
+      return;
+    }
+
+    try {
+      const ok = await cartService.removeCartItem(itemToRemove.cart_item_id);
+      if (!ok) {
+        setCartItems(previousItems);
         toast.error('Failed to remove item from cart');
+        return;
       }
-    } else {
-      setCartItems((prev) =>
-        prev.filter((item) => item.product_id !== productId)
-      );
+      toast.success('Item removed from cart');
+    } catch (error) {
+      console.error('Error removing item:', error);
+      setCartItems(previousItems);
+      toast.error('Failed to remove item from cart');
     }
   };
 
@@ -299,12 +317,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const previousItems = cartItems;
+    const updated = cartItems.map((i) =>
+      i.product_id === productId ? { ...i, quantity: newQuantity } : i
+    );
+
+    // Optimistic update
+    setCartItems(updated);
+
     // Guest mode
     if (!user) {
-      const updated = cartItems.map((i) =>
-        i.product_id === productId ? { ...i, quantity: newQuantity } : i
-      );
-      setCartItems(updated);
       saveGuestCart(updated);
       return;
     }
@@ -316,40 +338,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
         item.cart_item_id,
         newQuantity
       );
-      if (result) {
-        setCartItems((prev) =>
-          prev.map((i) =>
-            i.product_id === productId ? { ...i, quantity: newQuantity } : i
-          )
-        );
+      if (!result) {
+        setCartItems(previousItems);
+        toast.error('Failed to update quantity');
       }
     } catch (error) {
       console.error('Error updating quantity:', error);
+      setCartItems(previousItems);
       toast.error('Failed to update quantity');
     }
   };
 
   const clearCart = async () => {
+    const previousItems = cartItems;
+    setCartItems([]);
+
     if (!user) {
-      setCartItems([]);
       localStorage.removeItem(GUEST_CART_KEY);
       toast.success('Cart cleared');
       return;
     }
 
-    if (activeCartId) {
-      try {
-        const ok = await cartService.clearCart(activeCartId);
-        if (ok) {
-          setCartItems([]);
-          toast.success('Cart cleared');
-        }
-      } catch (error) {
-        console.error('Error clearing cart:', error);
+    if (!activeCartId) {
+      toast.success('Cart cleared');
+      return;
+    }
+
+    try {
+      const ok = await cartService.clearCart(activeCartId);
+      if (!ok) {
+        setCartItems(previousItems);
         toast.error('Failed to clear cart');
+        return;
       }
-    } else {
-      setCartItems([]);
+      toast.success('Cart cleared');
+    } catch (error) {
+      console.error('Error clearing cart:', error);
+      setCartItems(previousItems);
+      toast.error('Failed to clear cart');
     }
   };
 
@@ -364,6 +390,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         totalItems,
         subtotal,
         isLoading,
+        isCartOpen,
+        openCart,
+        closeCart,
+        setCartOpen,
       }}
     >
       {children}

@@ -74,6 +74,15 @@
 }
 
 @layer utilities {
+  /* Hide scrollbars cleanly for horizontal pill rows */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Container Customization */
   .container {
     margin-left: auto;
@@ -179,6 +188,7 @@
   }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
   }
 }
 

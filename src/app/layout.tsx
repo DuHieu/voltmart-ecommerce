@@ -1,5 +1,7 @@
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
+import { CartDrawer } from "@/components/CartDrawer";
 import { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -69,38 +71,34 @@ export default function RootLayout({
         <ErrorBoundary>
           <TanStackQueryProvider>
             <AuthProvider>
-              <CartProvider>
-                <ThemeProvider
-                  attribute="class"
-                  defaultTheme="system"
-                  enableSystem
-                  disableTransitionOnChange
-                >
-                  <SidebarProvider>
-                    <Sidebar />
-                    <SidebarInset className="flex flex-col min-h-screen">
-                      <DemoBanner />
-                      <Navbar />
-                      <MainLayout>{children}</MainLayout>
-                      <Footer />
-                    </SidebarInset>
-                  </SidebarProvider>
-                </ThemeProvider>
-              </CartProvider>
+              <WishlistProvider>
+                <CartProvider>
+                  <ThemeProvider
+                    attribute="class"
+                    defaultTheme="system"
+                    enableSystem
+                    disableTransitionOnChange
+                  >
+                    <SidebarProvider>
+                      <Sidebar />
+                      <SidebarInset className="flex flex-col min-h-screen">
+                        <DemoBanner />
+                        <Navbar />
+                        <MainLayout>{children}</MainLayout>
+                        <Footer />
+                      </SidebarInset>
+                    </SidebarProvider>
+                    <CartDrawer />
+                  </ThemeProvider>
+                </CartProvider>
+              </WishlistProvider>
             </AuthProvider>
           </TanStackQueryProvider>
         </ErrorBoundary>
         <Toaster
-          theme="light" // or "dark" or "system"
-          toastOptions={{
-            unstyled: false,
-            classNames: {
-              error: "bg-red-500 text-white border-red-600",
-              success: "bg-green-500 text-white border-green-600",
-              warning: "bg-yellow-500 text-black border-yellow-600",
-              info: "bg-blue-500 text-white border-blue-600",
-            },
-          }}
+          theme="system"
+          position="bottom-right"
+          richColors
         />
         
       </body>

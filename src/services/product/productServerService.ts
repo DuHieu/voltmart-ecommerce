@@ -12,7 +12,9 @@ export const productServerService = {
         .order('title');
 
       if (!error && data && data.length > 0) {
-        return data as ProductType[];
+        const existingIds = new Set(data.map((p) => p.product_id));
+        const additional = mockProducts.filter((p) => !existingIds.has(p.product_id));
+        return [...data, ...additional] as ProductType[];
       }
       return mockProducts;
     } catch {
@@ -49,10 +51,13 @@ export const productServerService = {
         .eq('category_id', categoryId)
         .order('title');
 
+      const mockForCategory = mockProducts.filter((p) => p.category_id === categoryId);
       if (!error && data && data.length > 0) {
-        return data as ProductType[];
+        const existingIds = new Set(data.map((p) => p.product_id));
+        const additional = mockForCategory.filter((p) => !existingIds.has(p.product_id));
+        return [...data, ...additional] as ProductType[];
       }
-      return mockProducts.filter((p) => p.category_id === categoryId);
+      return mockForCategory;
     } catch {
       return mockProducts.filter((p) => p.category_id === categoryId);
     }
